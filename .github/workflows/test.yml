@@ -1,0 +1,49 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck -x -P SCRIPTDIR/.. bin/* lib/*.bash
+
+  plugin:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: asdf-vm/actions/setup@v4
+      # Add the plugin from the checkout, so this also works for pull requests
+      # and while the repository is private.
+      - name: Install Blood with the plugin
+        run: |
+          git checkout -B main
+          asdf plugin add blood "$GITHUB_WORKSPACE"
+          asdf list all blood
+          asdf install blood latest
+          asdf set --home blood latest
+          blood --version
+      - name: Build and run a project
+        run: |
+          cd "$RUNNER_TEMP"
+          blood new hello
+          cd hello
+          blood test
+          blood run
+      - name: Missing versions fail cleanly
+        run: |
+          if asdf install blood 9.9.9 2>err.txt; then exit 1; fi
+          cat err.txt
+          grep -q 'asdf-blood: could not download' err.txt

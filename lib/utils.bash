@@ -9,8 +9,9 @@ fail() {
 	exit 1
 }
 
+# No --retry: with it, the curl shipped with macOS exits 0 even on a 404.
 fetch() {
-	curl -q --proto '=https' --tlsv1.2 -fsSL --connect-timeout 30 --retry 3 "$@"
+	curl -q --proto '=https' --tlsv1.2 -fsSL --connect-timeout 30 "$@"
 }
 
 # Reads versions on stdin, writes them oldest first (`sort -V` is not portable).
