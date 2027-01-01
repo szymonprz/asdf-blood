@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+plugin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# shellcheck source=lib/utils.bash
+source "${plugin_dir}/lib/utils.bash"
+
+require_release_version
+
+archive="blood-${ASDF_INSTALL_VERSION}-$(detect_platform).tar.gz"
+release_url="$GH_REPO/releases/download/v${ASDF_INSTALL_VERSION}"
+
+# Work outside ASDF_DOWNLOAD_PATH so a failed download leaves nothing in it.
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/asdf-blood.XXXXXX")"
+trap 'rm -rf "$tmp_dir"' EXIT
+
+echo "* Downloading Blood $ASDF_INSTALL_VERSION..."
+fetch -o "$tmp_dir/SHA256SUMS.txt" "$release_url/SHA256SUMS.txt" ||
+	fail "could not download $release_url/SHA256SUMS.txt"
+fetch -o "$tmp_dir/$archive" "$release_url/$archive" ||
+	fail "could not download $release_url/$archive"
+
+expected="$(awk -v name="$archive" '{ sub(/\r$/, ""); sub(/^\*/, "", $2) } $2 == name { print $1; exit }' "$tmp_dir/SHA256SUMS.txt")"
+[ -n "$expected" ] || fail "SHA256SUMS.txt has no entry for $archive"
+actual="$(sha256_of "$tmp_dir/$archive")"
+[ "$actual" = "$expected" ] ||
+	fail "checksum mismatch for $archive (got $actual, expected $expected)"
+
+mkdir -p "$ASDF_DOWNLOAD_PATH"
+if ! tar -xzf "$tmp_dir/$archive" -C "$ASDF_DOWNLOAD_PATH"; then
+	rm -rf "${ASDF_DOWNLOAD_PATH:?}"
+	fail "could not extract $archive"
+fi

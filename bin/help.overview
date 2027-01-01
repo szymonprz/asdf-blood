@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+
+echo "Blood is a general-purpose programming language that compiles to native code and WebAssembly. This plugin installs the official prebuilt releases."

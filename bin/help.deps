@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+
+printf '%s\n' bash curl git tar gzip "sha256sum or shasum"
+case "$(uname -s)" in
+Darwin) echo "Xcode Command Line Tools (Apple Clang 17+ or Clang 18+)" ;;
+Linux) printf '%s\n' "glibc 2.27+" "Clang 16+ on x86_64, Clang 18+ on arm64" ;;
+esac

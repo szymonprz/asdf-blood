@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+
+echo "Website: https://blood-lang.org"
+echo "Git Repository: https://github.com/anomalyco/blood"
+echo "Plugin: https://github.com/szymonprz/asdf-blood"

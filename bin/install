@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+plugin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# shellcheck source=lib/utils.bash
+source "${plugin_dir}/lib/utils.bash"
+
+require_release_version
+
+installed=0
+cleanup() {
+	[ "$installed" -eq 1 ] || rm -rf "${ASDF_INSTALL_PATH:?}"
+}
+trap cleanup EXIT
+
+mkdir -p "$ASDF_INSTALL_PATH"
+
+# -p keeps the timestamps of the precompiled standard library in std-store.
+cp -Rp "$ASDF_DOWNLOAD_PATH"/. "$ASDF_INSTALL_PATH"
+
+# Blood refuses to use a toolchain that other users can write to.
+chmod -R go-w "$ASDF_INSTALL_PATH"
+
+# blood looks for std-store beside the real executable, so leave it in place and
+# link to it. Only bin/ gets asdf shims.
+mkdir -p "$ASDF_INSTALL_PATH/bin"
+for tool in blood blood-dev; do
+	if [ -f "$ASDF_INSTALL_PATH/$tool" ]; then
+		chmod +x "$ASDF_INSTALL_PATH/$tool"
+		ln -sf "../$tool" "$ASDF_INSTALL_PATH/bin/$tool"
+	fi
+done
+
+[ -s "$ASDF_INSTALL_PATH/std-store/sysroot.k2" ] ||
+	fail "the release archive has no precompiled standard library"
+
+# BLOOD_TOOLCHAIN=local stops blood from switching to another installed version.
+reported="$(BLOOD_TOOLCHAIN=local "$ASDF_INSTALL_PATH/bin/blood" --version)" ||
+	fail "blood does not run on this machine, see the requirements in $GH_REPO#get-started"
+case "$reported" in
+"blood $ASDF_INSTALL_VERSION" | "blood $ASDF_INSTALL_VERSION "*) ;;
+*) fail "expected blood $ASDF_INSTALL_VERSION, but it reports: $reported" ;;
+esac
+
+installed=1
+echo "Blood $ASDF_INSTALL_VERSION was installed successfully."
